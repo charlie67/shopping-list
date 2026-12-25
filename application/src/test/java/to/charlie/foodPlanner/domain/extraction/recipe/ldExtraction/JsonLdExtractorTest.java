@@ -153,6 +153,25 @@ class JsonLdExtractorTest {
 	}
 
 	@Test
+	void extractFromJson_whenAttributesAreLeftBlank_thenTheyAreNotFilledIn() throws RecipeExtractionFailed {
+		// given what the UI's LLM instructions ask for when the recipe does not say
+		final ExtractedRecipe recipe = extractor.extractFromJson("""
+						{"name":"Sparse soup","description":"","url":"","image":"","prepTime":"","cookTime":"",
+						 "recipeYield":"","keywords":"","datePublished":"","recipeIngredient":["1 onion",""],
+						 "recipeInstructions":[""],"nutrition":{"calories":"","fatContent":""}}""");
+
+		// then
+		assertThat(recipe.getUrl()).isNull();
+		assertThat(recipe.getImageUrl()).isNull();
+		assertThat(recipe.getDescription()).isNull();
+		assertThat(recipe.getPrepTime()).isNull();
+		assertThat(recipe.getCalories()).isNull();
+		assertThat(recipe.getKeywords()).isEmpty();
+		assertThat(recipe.getExtractedRecipeIngredients()).hasSize(1);
+		assertThat(recipe.getExtractedRecipeInstructions()).isEmpty();
+	}
+
+	@Test
 	void extractFromJson_whenTheTextIsNotJson_thenThrowsJacksonException() {
 		assertThatThrownBy(() -> extractor.extractFromJson("{\"name\": \"Soup"))
 						.isInstanceOf(JacksonException.class);

@@ -1,3 +1,8 @@
+import {useEffect, useState} from 'react';
+import {Check, Copy} from 'lucide-react';
+import {copyText} from '@/common/clipboard';
+import {LLM_INSTRUCTIONS} from '../llmInstructions';
+
 interface Props {
     value: string;
     error: string | null;
@@ -27,6 +32,18 @@ const linkClass =
 
 /** The recipe editor's fields as one block of schema.org JSON. */
 export function RecipeJsonPane({value, error, disabled, onChange, onDiscard}: Props) {
+    const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+    useEffect(() => {
+        if (copyStatus === 'idle') return;
+        const timer = setTimeout(() => setCopyStatus('idle'), 2000);
+        return () => clearTimeout(timer);
+    }, [copyStatus]);
+
+    const handleCopy = async () => {
+        setCopyStatus(await copyText(LLM_INSTRUCTIONS) ? 'copied' : 'failed');
+    };
+
     return (
         <div className="flex flex-col gap-3">
             <textarea
@@ -50,11 +67,24 @@ export function RecipeJsonPane({value, error, disabled, onChange, onDiscard}: Pr
                     </button>
                 </div>
             )}
-            {value === '' && (
-                <button onClick={() => onChange(EXAMPLE)} disabled={disabled} className={`${linkClass} self-start`}>
-                    Start from the example
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                    onClick={handleCopy}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                    {copyStatus === 'copied' ? <Check size={14}/> : <Copy size={14}/>}
+                    <span aria-live="polite">
+                        {copyStatus === 'copied' ? 'Copied'
+                            : copyStatus === 'failed' ? 'Could not copy'
+                                : 'Copy LLM instructions'}
+                    </span>
                 </button>
-            )}
+                {value === '' && (
+                    <button onClick={() => onChange(EXAMPLE)} disabled={disabled} className={linkClass}>
+                        Start from the example
+                    </button>
+                )}
+            </div>
         </div>
     );
 }

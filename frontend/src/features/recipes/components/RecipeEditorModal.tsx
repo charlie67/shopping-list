@@ -289,15 +289,15 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                             <h2 className="text-base font-semibold text-white">
                                 {isEditMode ? 'Edit recipe' : isManual ? 'Add recipe' : 'Review recipe'}
                             </h2>
-                            <p className="mt-0.5 text-xs text-gray-400">
-                                {isJsonView
-                                    ? 'Write or paste a schema.org recipe, then check it in the form.'
-                                    : isEditMode
+                            {!isJsonView && (
+                                <p className="mt-0.5 text-xs text-gray-400">
+                                    {isEditMode
                                         ? 'Update anything that is wrong or missing.'
                                         : isManual
                                             ? 'Fill in the recipe, or switch to JSON to paste one.'
                                             : 'Check what was extracted and fix anything that looks wrong before saving.'}
-                            </p>
+                                </p>
+                            )}
                         </div>
 
                         <div className="flex shrink-0 flex-wrap items-center gap-2">
