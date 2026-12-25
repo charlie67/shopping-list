@@ -8,7 +8,9 @@ import org.jsoup.nodes.Document;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.exception.ResourceNotFoundException;
+import to.charlie.foodPlanner.domain.extraction.recipe.ldExtraction.JsonLdExtractor;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.entity.recipe.RecipeEntity;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
@@ -17,6 +19,7 @@ import to.charlie.foodPlanner.domain.model.internal.recipeExtraction.ExtractedRe
 import to.charlie.foodPlanner.domain.model.internal.recipeExtraction.ExtractionMethod;
 import to.charlie.foodPlanner.domain.service.plan.RecipeYieldParser;
 import to.charlie.foodPlanner.infrastructure.dal.dao.RecipeDao;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -32,6 +35,7 @@ public class RecipeService {
 
 	private final RecipeDao recipeDao;
 	private final RecipeExtractionService recipeExtractionService;
+	private final JsonLdExtractor jsonLdExtractor;
 	private final ModelMapper modelMapper;
 	private final RecipeYieldParser recipeYieldParser;
 
@@ -75,6 +79,32 @@ public class RecipeService {
 			recipe.setUrl(url);
 		}
 
+		return toDraft(recipe);
+	}
+
+	/**
+	 * Reads a schema.org recipe out of JSON the user supplied, for review before it is saved. As with a
+	 * URL, a recipe whose source is already stored comes back as the stored copy, id and all.
+	 */
+	public ExtractedRecipeDto extractRecipeFromJson(final String json) throws RecipeExtractionFailed {
+		final ExtractedRecipe recipe;
+		try {
+			recipe = jsonLdExtractor.extractFromJson(json);
+		} catch (final JacksonException e) {
+			log.info("Pasted recipe could not be read as JSON: {}", e.getOriginalMessage());
+			throw new BadRequestException("Not valid JSON");
+		}
+
+		if (recipe.getUrl() != null && recipeDao.existsByUrl(recipe.getUrl())) {
+			log.info("Recipe for url {} already exists in database", recipe.getUrl());
+			return recipeDao.findDtoByUrl(recipe.getUrl())
+							.orElseThrow(() -> new ResourceNotFoundException("Recipe not found"));
+		}
+
+		return toDraft(recipe);
+	}
+
+	private ExtractedRecipeDto toDraft(final ExtractedRecipe recipe) {
 		log.info("extracted recipe with {} ingredients and {} instructions",
 						recipe.getExtractedRecipeIngredients().size(),
 						recipe.getExtractedRecipeInstructions().size());

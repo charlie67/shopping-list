@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
 import to.charlie.foodPlanner.domain.model.exception.RecipeExtractionFailed;
@@ -56,6 +57,21 @@ public class RecipeController {
 			return ResponseEntity.internalServerError().build();
 		} catch (final DuplicateRecipeException e) {
 			return ResponseEntity.ok().build();
+		}
+	}
+
+	/**
+	 * The JSON counterpart of {@link #extract}: nothing is stored, the draft is posted back to be saved.
+	 * Taken as raw text so that it is read by the lenient JSON-LD mapper rather than the strict API one.
+	 */
+	@PostMapping("/extract")
+	public ResponseEntity<ExtractedRecipeDto> extractFromJson(@RequestBody final String json) {
+		try {
+			return ResponseEntity.ok(recipeService.extractRecipeFromJson(json));
+		} catch (final BadRequestException e) {
+			return ResponseEntity.badRequest().build();
+		} catch (final RecipeExtractionFailed e) {
+			return ResponseEntity.unprocessableEntity().build();
 		}
 	}
 

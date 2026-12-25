@@ -157,6 +157,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
     };
 
     const runReExtract = async () => {
+        if (!edited.url) return;
         setConfirmingReExtract(false);
         try {
             await dispatch(reExtractDraft({url: edited.url, extractionMethod: JUST_THE_RECIPE})).unwrap();
@@ -226,7 +227,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                             {recipe.extractionMethod && (
                                 <span
                                     className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-xs font-medium text-gray-400 ring-1 ring-white/5"
-                                    title="How this recipe was read from the source page"
+                                    title="How this recipe was read"
                                 >
                                     <Code2 size={12}/>
                                     Read via {recipe.extractionMethod}

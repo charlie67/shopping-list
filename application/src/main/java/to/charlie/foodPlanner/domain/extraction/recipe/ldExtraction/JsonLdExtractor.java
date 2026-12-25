@@ -1,5 +1,6 @@
 package to.charlie.foodPlanner.domain.extraction.recipe.ldExtraction;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -69,27 +71,59 @@ public class JsonLdExtractor implements RecipeExtractor {
 			}
 		}
 
-		candidates.sort(Comparator.comparingInt(JsonLdExtractor::weigh).reversed());
+		return firstUsable(candidates, idIndex, url)
+						.orElseThrow(() -> new RecipeExtractionFailed(
+										"No usable recipe JSON-LD found in " + elements.size() + " script(s), "
+														+ candidates.size() + " of which were typed as a Recipe"));
+	}
 
-		for (final JsonNode candidate : candidates) {
-			final ExtractedRecipe recipe = build(candidate, idIndex, url);
+	/**
+	 * Reads a recipe out of JSON handed to us directly rather than found on a page. Takes everything a
+	 * page's block could hold, and also a lone object with no {@code @type} at all: someone pasting a
+	 * recipe has already told us what it is.
+	 *
+	 * @throws JacksonException when the text is not JSON
+	 */
+	public ExtractedRecipe extractFromJson(final String json) throws RecipeExtractionFailed {
+		final JsonNode root = objectMapper.readTree(json);
 
-			if (recipe != null && isUsable(recipe)) {
-				return recipe;
+		final Map<String, JsonNode> idIndex = new HashMap<>();
+		final List<JsonNode> candidates = new ArrayList<>();
+		collect(root, candidates, idIndex, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
+
+		if (candidates.isEmpty()) {
+			final JsonNode lone = JsonLdValues.unwrap(root);
+			if (lone != null && lone.isObject() && JsonLdValues.typeName(lone) == null) {
+				candidates.add(lone);
 			}
 		}
 
-		throw new RecipeExtractionFailed(
-						"No usable recipe JSON-LD found in " + elements.size() + " script(s), "
-										+ candidates.size() + " of which were typed as a Recipe");
+		return firstUsable(candidates, idIndex, "pasted JSON")
+						.orElseThrow(() -> new RecipeExtractionFailed("No usable recipe found in the pasted JSON"));
+	}
+
+	private Optional<ExtractedRecipe> firstUsable(final List<JsonNode> candidates,
+	                                              final Map<String, JsonNode> idIndex,
+	                                              final String source) {
+		candidates.sort(Comparator.comparingInt(JsonLdExtractor::weigh).reversed());
+
+		for (final JsonNode candidate : candidates) {
+			final ExtractedRecipe recipe = build(candidate, idIndex, source);
+
+			if (recipe != null && isUsable(recipe)) {
+				return Optional.of(recipe);
+			}
+		}
+
+		return Optional.empty();
 	}
 
 	private ExtractedRecipe build(final JsonNode candidate, final Map<String, JsonNode> idIndex,
-	                              final String url) {
+	                              final String source) {
 		try {
 			return converter.convert(objectMapper.treeToValue(candidate, JsonLdRecipe.class), idIndex);
 		} catch (final Exception e) {
-			log.info("Unable to read a JSON-LD Recipe node from {}", url, e);
+			log.info("Unable to read a JSON-LD Recipe node from {}", source, e);
 			return null;
 		}
 	}
@@ -116,7 +150,8 @@ public class JsonLdExtractor implements RecipeExtractor {
 
 	private static int weigh(final JsonNode node) {
 		return size(node.get("recipeIngredient")) + size(node.get("ingredients"))
-						+ size(node.get("recipeInstructions")) + size(node.get("step"));
+						+ size(node.get("recipeInstructions")) + size(node.get("instructions"))
+						+ size(node.get("step"));
 	}
 
 	private static int size(final JsonNode node) {

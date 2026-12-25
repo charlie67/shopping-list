@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
 import to.charlie.foodPlanner.domain.model.exception.RecipeExtractionFailed;
@@ -142,6 +143,39 @@ class RecipeControllerTest {
 		mockMvc.perform(get("/recipe/extract")
 										.param("url", url)
 										.param("extractionMethod", "JustTheRecipe"))
+						.andExpect(status().isUnprocessableEntity());
+	}
+
+	@Test
+	void extractFromJson_whenJsonHoldsARecipe_thenPassesTheRawTextAndReturnsTheDraft() throws Exception {
+		// given
+		final String json = "{\"name\": \"Soup\",}";
+		when(recipeService.extractRecipeFromJson(json))
+						.thenReturn(ExtractedRecipeDto.builder().name("Soup").build());
+
+		// when / then
+		mockMvc.perform(post("/recipe/extract").contentType(MediaType.APPLICATION_JSON).content(json))
+						.andExpect(status().isOk())
+						.andExpect(jsonPath("$.name").value("Soup"));
+	}
+
+	@Test
+	void extractFromJson_whenTextIsNotJson_thenReturnsBadRequest() throws Exception {
+		// given
+		when(recipeService.extractRecipeFromJson("nope")).thenThrow(new BadRequestException("Not valid JSON"));
+
+		// when / then
+		mockMvc.perform(post("/recipe/extract").contentType(MediaType.APPLICATION_JSON).content("nope"))
+						.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void extractFromJson_whenJsonHoldsNoRecipe_thenReturnsUnprocessableEntity() throws Exception {
+		// given
+		when(recipeService.extractRecipeFromJson("{}")).thenThrow(new RecipeExtractionFailed("no recipe"));
+
+		// when / then
+		mockMvc.perform(post("/recipe/extract").contentType(MediaType.APPLICATION_JSON).content("{}"))
 						.andExpect(status().isUnprocessableEntity());
 	}
 
