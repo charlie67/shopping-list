@@ -85,11 +85,40 @@ describe('mergeReadRecipe', () => {
             ],
         });
         expect(merged.name).toBe('Soup');
+        // Added by hand, however it was typed in.
         expect(merged.extractionMethod).toBeNull();
         expect(merged.ingredients.map((i) => [i.ingredientName, i.quantity])).toEqual([
             ['carrot', 1],
             ['red onion', 2],
             ['leek', 1],
+        ]);
+    });
+
+    it('keeps what the JSON does not carry when a saved recipe is edited', () => {
+        const saved = {
+            ...blankRecipe(),
+            id: 'abc',
+            extractionMethod: 'microdata' as const,
+            description: 'First line\nsecond line',
+            instructions: [step('Bake', 'HowToSection'), step('Heat it\nwell', 'CustomStep')],
+        };
+        const merged = mergeReadRecipe(saved, {
+            ...blankRecipe(),
+            extractionMethod: 'JSON-LD',
+            description: 'First line second line',
+            instructions: [
+                step('Bake', 'HowToSection'),
+                {...step('Heat it well'), type: null as unknown as string},
+                {...step('Eat'), type: null as unknown as string},
+            ],
+        });
+        expect(merged.id).toBe('abc');
+        expect(merged.extractionMethod).toBe('microdata');
+        expect(merged.description).toBe('First line\nsecond line');
+        expect(merged.instructions.map((s) => [s.text, s.type])).toEqual([
+            ['Bake', 'HowToSection'],
+            ['Heat it\nwell', 'CustomStep'],
+            ['Eat', 'HowToStep'],
         ]);
     });
 

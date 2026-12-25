@@ -89,7 +89,11 @@ public class RecipeController {
 
 	@PatchMapping("/{id}")
 	public ResponseEntity<ExtractedRecipeDto> update(@PathVariable final UUID id, @RequestBody final ExtractedRecipeDto extractedRecipe) {
-		return ResponseEntity.ok(recipeService.updateRecipe(id, extractedRecipe));
+		try {
+			return ResponseEntity.ok(recipeService.updateRecipe(id, extractedRecipe));
+		} catch (final DuplicateRecipeException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
+		}
 	}
 
 	@DeleteMapping("/{id}")

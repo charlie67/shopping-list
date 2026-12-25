@@ -19,6 +19,7 @@ import {
     selectReExtractStatus,
     selectSaveError,
     selectSaveStatus,
+    selectUpdateError,
     selectUpdateStatus,
     updateRecipe,
 } from '../recipesSlice';
@@ -68,14 +69,15 @@ const labelClass = 'text-xs font-semibold uppercase tracking-wider text-gray-500
  * the backend, cancelling throws the draft away. In 'edit' mode it changes a stored recipe, patching
  * it on save.
  *
- * A recipe being added by hand can also be written as JSON. That is another view of the same recipe,
- * read back into the form before it can be saved.
+ * A recipe being added by hand or edited can also be written as JSON. That is another view of the same
+ * recipe, read back into the form before it can be saved.
  */
 export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
     const dispatch = useAppDispatch();
     const saveStatus = useAppSelector(selectSaveStatus);
     const saveError = useAppSelector(selectSaveError);
     const updateStatus = useAppSelector(selectUpdateStatus);
+    const updateError = useAppSelector(selectUpdateError);
     const reExtractStatus = useAppSelector(selectReExtractStatus);
     const [edited, setEdited] = useState<ExtractedRecipeDto>(recipe);
     // Tracks whether anything has been typed, so a re-read only interrupts when there is work to lose.
@@ -89,6 +91,10 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
     const isEditMode = mode === 'edit';
     // Every extractor stamps its name on what it reads, so a draft without one was started by hand.
     const isManual = !isEditMode && !recipe.extractionMethod;
+    // What an extraction is under review for is how the page was read, so that keeps to the form and its
+    // source stays the page it came from.
+    const isExtracted = !isEditMode && !isManual;
+    const isJsonView = jsonText !== null;
     const status = isEditMode ? updateStatus : saveStatus;
     const isSaving = status === 'loading';
     const isReExtracting = reExtractStatus === 'loading';
@@ -97,7 +103,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
     // Only the review of a fresh draft can be re-read: an edit is of a stored recipe, where replacing
     // the fields would throw away what was saved. JustTheRecipe is the only alternative on offer, so
     // there is nothing to re-read once it is what produced the draft.
-    const canReExtract = !isEditMode && !isManual && Boolean(edited.url) && recipe.extractionMethod !== JUST_THE_RECIPE;
+    const canReExtract = isExtracted && Boolean(edited.url) && recipe.extractionMethod !== JUST_THE_RECIPE;
 
     // The other modes start from a recipe that already exists; a blank one could be saved as nothing.
     const isIncomplete = isManual && !(edited.name?.trim() && (
@@ -226,10 +232,6 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
         setJsonError(null);
         try {
             const read = await extractRecipeFromJson(jsonText);
-            if (read.id) {
-                setJsonError('A recipe with that url is already saved.');
-                return;
-            }
             applyEdit((prev) => mergeReadRecipe(prev, read));
             closeJson();
         } catch (e) {
@@ -288,22 +290,22 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                                 {isEditMode ? 'Edit recipe' : isManual ? 'Add recipe' : 'Review recipe'}
                             </h2>
                             <p className="mt-0.5 text-xs text-gray-400">
-                                {isEditMode
-                                    ? 'Update anything that is wrong or missing.'
-                                    : isManual
-                                        ? jsonText === null
+                                {isJsonView
+                                    ? 'Write or paste a schema.org recipe, then check it in the form.'
+                                    : isEditMode
+                                        ? 'Update anything that is wrong or missing.'
+                                        : isManual
                                             ? 'Fill in the recipe, or switch to JSON to paste one.'
-                                            : 'Write or paste a schema.org recipe, then check it in the form.'
-                                        : 'Check what was extracted and fix anything that looks wrong before saving.'}
+                                            : 'Check what was extracted and fix anything that looks wrong before saving.'}
                             </p>
                         </div>
 
                         <div className="flex shrink-0 flex-wrap items-center gap-2">
-                            {isManual && (
+                            {!isExtracted && (
                                 <div role="group" aria-label="Edit as" className="flex rounded-lg bg-white/5 p-1">
                                     {([
-                                        ['Form', jsonText === null, applyJson],
-                                        ['JSON', jsonText !== null, openJson],
+                                        ['Form', !isJsonView, applyJson],
+                                        ['JSON', isJsonView, openJson],
                                     ] as const).map(([label, isActive, onSelect]) => (
                                         <button
                                             key={label}
@@ -423,11 +425,11 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                                 <label className="flex flex-col gap-1.5">
                                     <span className={labelClass}>Source</span>
                                     <input
-                                    className={`${inputClass} ${isManual ? '' : 'text-gray-400'}`}
+                                    className={`${inputClass} ${isExtracted ? 'text-gray-400' : ''}`}
                                     value={edited.url ?? ''}
-                                    placeholder={isManual ? 'Optional link to the original' : undefined}
+                                    placeholder="Optional link to the original"
                                     onChange={(e) => setField('url', e.target.value)}
-                                    readOnly={!isManual}
+                                    readOnly={isExtracted}
                                 />
                                 </label>
                             </div>
@@ -563,7 +565,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                 <div className="flex items-center justify-end gap-2 border-t border-white/5 p-4 sm:px-7">
                     {status === 'failed' && (
                         <p className="mr-auto text-sm text-red-400">
-                            {isEditMode ? 'Could not update the recipe.' : saveError}
+                            {isEditMode ? updateError : saveError}
                         </p>
                     )}
                     <button
@@ -580,7 +582,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                             className={primaryClass}
                         >
                             {isReadingJson && <Loader2 size={16} className="animate-spin"/>}
-                            {isReadingJson ? 'Reading…' : 'Review recipe'}
+                            {isReadingJson ? 'Reading…' : isEditMode ? 'Review changes' : 'Review recipe'}
                         </button>
                     ) : (
                         <button

@@ -139,9 +139,10 @@ export function toRecipeJson(recipe: ExtractedRecipeDto): string {
 }
 
 /**
- * Takes what the backend read out of edited JSON back into the form. JSON only carries an ingredient's
- * line, so a line that was not touched keeps the rows it had, along with any corrections made to them.
- * Rows never given a name have not been broken down yet, so those take the backend's reading.
+ * Takes what the backend read out of edited JSON back into the form. JSON carries less than the form
+ * holds, so whatever was not touched keeps what it had. For an ingredient line that is the rows it broke
+ * down into, along with any corrections made to them; rows never given a name have not been broken down
+ * yet, so those take the backend's reading. For text it is the line breaks, which reading collapses.
  */
 export function mergeReadRecipe(previous: ExtractedRecipeDto, read: ExtractedRecipeDto): ExtractedRecipeDto {
     const reusable = groupByLine(previous.ingredients)
@@ -152,6 +153,19 @@ export function mergeReadRecipe(previous: ExtractedRecipeDto, read: ExtractedRec
         return index === -1 ? group.rows : reusable.splice(index, 1)[0].rows;
     });
 
-    // Still a recipe written by hand, however it was typed in.
-    return {...read, ingredients, extractionMethod: null};
+    const isSection = (step: RecipeInstruction) => step.type === SECTION_TYPE;
+    const instructions = read.instructions.map((step) =>
+        previous.instructions.find((old) => tidy(old.text) === tidy(step.text) && isSection(old) === isSection(step))
+        ?? {...step, type: step.type ?? 'HowToStep'});
+
+    return {
+        ...read,
+        // Neither is in the JSON: it is the same recipe, and came from wherever it first came from.
+        id: previous.id,
+        extractionMethod: previous.extractionMethod,
+        name: tidy(read.name) === tidy(previous.name) ? previous.name : read.name,
+        description: tidy(read.description) === tidy(previous.description) ? previous.description : read.description,
+        ingredients,
+        instructions,
+    };
 }

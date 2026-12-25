@@ -83,8 +83,9 @@ public class RecipeService {
 	}
 
 	/**
-	 * Reads a schema.org recipe out of JSON the user supplied, for review before it is saved. As with a
-	 * URL, a recipe whose source is already stored comes back as the stored copy, id and all.
+	 * Reads a schema.org recipe out of JSON the user supplied, for review before it is saved. Unlike a
+	 * URL, a source that is already stored makes no difference: the JSON may well be an edit of that
+	 * recipe, so what it says is what comes back. Saving is where a clash is caught.
 	 */
 	public ExtractedRecipeDto extractRecipeFromJson(final String json) throws RecipeExtractionFailed {
 		final ExtractedRecipe recipe;
@@ -93,12 +94,6 @@ public class RecipeService {
 		} catch (final JacksonException e) {
 			log.info("Pasted recipe could not be read as JSON: {}", e.getOriginalMessage());
 			throw new BadRequestException("Not valid JSON");
-		}
-
-		if (recipe.getUrl() != null && recipeDao.existsByUrl(recipe.getUrl())) {
-			log.info("Recipe for url {} already exists in database", recipe.getUrl());
-			return recipeDao.findDtoByUrl(recipe.getUrl())
-							.orElseThrow(() -> new ResourceNotFoundException("Recipe not found"));
 		}
 
 		return toDraft(recipe);
@@ -152,7 +147,14 @@ public class RecipeService {
 		return modelMapper.map(savedRecipe, ExtractedRecipeDto.class);
 	}
 
-	public ExtractedRecipeDto updateRecipe(final UUID id, final ExtractedRecipeDto extractedRecipe) {
+	public ExtractedRecipeDto updateRecipe(final UUID id, final ExtractedRecipeDto extractedRecipe)
+					throws DuplicateRecipeException {
+		// Recipes are looked up by URL expecting one answer, so two must never share a source.
+		if (extractedRecipe.getUrl() != null
+						&& recipeDao.existsByUrlOnAnotherRecipe(extractedRecipe.getUrl(), id)) {
+			throw new DuplicateRecipeException("Another recipe from " + extractedRecipe.getUrl() + " is already saved");
+		}
+
 		final ExtractedRecipe recipe = modelMapper.map(extractedRecipe, ExtractedRecipe.class);
 		recipe.setId(id);
 		// Re-parsed rather than trusted: editing Serves in the recipe editor is how a bad parse is

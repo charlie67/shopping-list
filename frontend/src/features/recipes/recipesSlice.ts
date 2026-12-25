@@ -19,6 +19,7 @@ interface RecipesState {
     saveStatus: 'idle' | 'loading' | 'failed';
     saveError: string | null;
     updateStatus: 'idle' | 'loading' | 'failed';
+    updateError: string | null;
     deleteStatus: 'idle' | 'loading' | 'failed';
 }
 
@@ -33,6 +34,7 @@ const initialState: RecipesState = {
     saveStatus: 'idle',
     saveError: null,
     updateStatus: 'idle',
+    updateError: null,
     deleteStatus: 'idle',
 };
 
@@ -81,11 +83,22 @@ export const saveRecipe = createAsyncThunk<ExtractedRecipeDto, ExtractedRecipeDt
 );
 
 // The id travels in the path, so it is stripped out of the body the rest of the recipe is sent in.
-export const updateRecipe = createAsyncThunk(
+export const updateRecipe = createAsyncThunk<
+    ExtractedRecipeDto,
+    { id: string; recipe: ExtractedRecipeDto },
+    { rejectValue: string }
+>(
     'recipes/update',
-    async ({id, recipe}: { id: string; recipe: ExtractedRecipeDto }) => {
+    async ({id, recipe}, {rejectWithValue}) => {
         const {id: _ignored, ...body} = recipe;
-        return api.updateRecipe(id, body);
+        try {
+            return await api.updateRecipe(id, body);
+        } catch (e) {
+            if (e instanceof ApiError && e.status === 409) {
+                return rejectWithValue('Another recipe with that source is already saved.');
+            }
+            throw e;
+        }
     },
 );
 
@@ -194,8 +207,9 @@ const recipesSlice = createSlice({
                     state.items[action.payload.id] = action.payload;
                 }
             })
-            .addCase(updateRecipe.rejected, (state) => {
+            .addCase(updateRecipe.rejected, (state, action) => {
                 state.updateStatus = 'failed';
+                state.updateError = action.payload ?? 'Could not update the recipe.';
             })
             .addCase(deleteRecipe.pending, (state) => {
                 state.deleteStatus = 'loading';
@@ -222,6 +236,7 @@ export const selectReExtractStatus = (state: RootState) => state.recipes.reExtra
 export const selectSaveStatus = (state: RootState) => state.recipes.saveStatus;
 export const selectSaveError = (state: RootState) => state.recipes.saveError;
 export const selectUpdateStatus = (state: RootState) => state.recipes.updateStatus;
+export const selectUpdateError = (state: RootState) => state.recipes.updateError;
 export const selectDeleteStatus = (state: RootState) => state.recipes.deleteStatus;
 
 export const {startManualDraft, clearDraft, clearUpdateStatus, clearDeleteStatus} = recipesSlice.actions;
