@@ -125,10 +125,16 @@ public class RecipeService {
 		return recipeDao.findById(id);
 	}
 
-	public ExtractedRecipeDto saveRecipe(final ExtractedRecipeDto extractedRecipe) {
+	public ExtractedRecipeDto saveRecipe(final ExtractedRecipeDto extractedRecipe) throws DuplicateRecipeException {
 		// The UI only offers to save a recipe it has just extracted, but nothing stops the same URL being
 		// submitted twice, so fall back to the stored copy rather than inserting a second row.
 		if (extractedRecipe.getUrl() != null && recipeDao.existsByUrl(extractedRecipe.getUrl())) {
+			// No extraction method means it was written by hand, so the stored copy is not the same recipe
+			// and answering with it would quietly throw the user's work away.
+			if (extractedRecipe.getExtractionMethod() == null) {
+				throw new DuplicateRecipeException("A recipe from " + extractedRecipe.getUrl() + " is already saved");
+			}
+
 			log.info("Recipe for url {} already exists in database, not saving again", extractedRecipe.getUrl());
 			return recipeDao.findDtoByUrl(extractedRecipe.getUrl())
 							.orElseThrow(() -> new ResourceNotFoundException("Recipe not found"));

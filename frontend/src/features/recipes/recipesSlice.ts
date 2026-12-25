@@ -2,22 +2,22 @@ import {createAsyncThunk, createSlice} from '@reduxjs/toolkit';
 import type {ExtractedRecipeDto, ExtractionMethod} from '@/common/types/recipe';
 import * as api from '@/common/api/recipe.api';
 import {ApiError} from '@/common/api/client';
+import {blankRecipe} from './recipeJson';
 import type {RootState} from '@/store/store';
 
 interface RecipesState {
     items: Record<string, ExtractedRecipeDto>;
-    // The recipe just extracted from a URL or pasted JSON, held for review in the editor until it is saved or discarded.
+    // The recipe open in the editor but not stored yet: just extracted from a URL, or being added by hand.
     draft: ExtractedRecipeDto | null;
     hasMore: boolean;
     currentPage: number;
     status: 'idle' | 'loading' | 'failed';
     extractionStatus: 'idle' | 'loading' | 'succeeded' | 'failed';
-    jsonImportStatus: 'idle' | 'loading' | 'failed';
-    jsonImportError: string | null;
     // Kept apart from extractionStatus so a re-read from the editor does not put the URL bar behind it
     // into a loading or failed state.
     reExtractStatus: 'idle' | 'loading' | 'failed';
     saveStatus: 'idle' | 'loading' | 'failed';
+    saveError: string | null;
     updateStatus: 'idle' | 'loading' | 'failed';
     deleteStatus: 'idle' | 'loading' | 'failed';
 }
@@ -29,10 +29,9 @@ const initialState: RecipesState = {
     currentPage: -1,
     status: 'idle',
     extractionStatus: 'idle',
-    jsonImportStatus: 'idle',
-    jsonImportError: null,
     reExtractStatus: 'idle',
     saveStatus: 'idle',
+    saveError: null,
     updateStatus: 'idle',
     deleteStatus: 'idle',
 };
@@ -58,23 +57,6 @@ export const extractRecipeFromUrl = createAsyncThunk(
     },
 );
 
-export const extractRecipeFromJson = createAsyncThunk<ExtractedRecipeDto, string, { rejectValue: string }>(
-    'recipes/extractFromJson',
-    async (json, {rejectWithValue}) => {
-        try {
-            return await api.extractRecipeFromJson(json);
-        } catch (e) {
-            if (e instanceof ApiError && e.status === 400) {
-                return rejectWithValue('That is not valid JSON. Check for a missing quote, comma or bracket.');
-            }
-            if (e instanceof ApiError && e.status === 422) {
-                return rejectWithValue('No recipe found in that JSON. It needs a name, and ingredients or instructions.');
-            }
-            throw e;
-        }
-    },
-);
-
 // Reads the draft's page again with one named extractor, replacing the draft under review. Nothing is
 // stored either way - the draft is only saved when the editor posts it back.
 export const reExtractDraft = createAsyncThunk(
@@ -84,10 +66,17 @@ export const reExtractDraft = createAsyncThunk(
     },
 );
 
-export const saveRecipe = createAsyncThunk(
+export const saveRecipe = createAsyncThunk<ExtractedRecipeDto, ExtractedRecipeDto, { rejectValue: string }>(
     'recipes/save',
-    async (recipe: ExtractedRecipeDto) => {
-        return api.saveRecipe(recipe);
+    async (recipe, {rejectWithValue}) => {
+        try {
+            return await api.saveRecipe(recipe);
+        } catch (e) {
+            if (e instanceof ApiError && e.status === 409) {
+                return rejectWithValue('A recipe with that source is already saved.');
+            }
+            throw e;
+        }
     },
 );
 
@@ -112,14 +101,13 @@ const recipesSlice = createSlice({
     name: 'recipes',
     initialState,
     reducers: {
+        startManualDraft: (state) => {
+            state.draft = blankRecipe();
+        },
         clearDraft: (state) => {
             state.draft = null;
             state.saveStatus = 'idle';
             state.reExtractStatus = 'idle';
-        },
-        clearJsonImport: (state) => {
-            state.jsonImportStatus = 'idle';
-            state.jsonImportError = null;
         },
         clearUpdateStatus: (state) => {
             state.updateStatus = 'idle';
@@ -168,23 +156,6 @@ const recipesSlice = createSlice({
             .addCase(extractRecipeFromUrl.rejected, (state) => {
                 state.extractionStatus = 'failed';
             })
-            .addCase(extractRecipeFromJson.pending, (state) => {
-                state.jsonImportStatus = 'loading';
-                state.jsonImportError = null;
-            })
-            // As with a URL, an id means the recipe's source was already saved.
-            .addCase(extractRecipeFromJson.fulfilled, (state, action) => {
-                state.jsonImportStatus = 'idle';
-                if (action.payload.id) {
-                    state.items[action.payload.id] = action.payload;
-                } else {
-                    state.draft = action.payload;
-                }
-            })
-            .addCase(extractRecipeFromJson.rejected, (state, action) => {
-                state.jsonImportStatus = 'failed';
-                state.jsonImportError = action.payload ?? 'Could not read that recipe. Please try again.';
-            })
             .addCase(reExtractDraft.pending, (state) => {
                 state.reExtractStatus = 'loading';
             })
@@ -210,8 +181,9 @@ const recipesSlice = createSlice({
                     state.items[action.payload.id] = action.payload;
                 }
             })
-            .addCase(saveRecipe.rejected, (state) => {
+            .addCase(saveRecipe.rejected, (state, action) => {
                 state.saveStatus = 'failed';
+                state.saveError = action.payload ?? 'Could not save the recipe.';
             })
             .addCase(updateRecipe.pending, (state) => {
                 state.updateStatus = 'loading';
@@ -245,14 +217,13 @@ export const selectRecipesHasMore = (state: RootState) => state.recipes.hasMore;
 export const selectRecipesStatus = (state: RootState) => state.recipes.status;
 export const selectRecipesPage = (state: RootState) => state.recipes.currentPage;
 export const selectExtractionStatus = (state: RootState) => state.recipes.extractionStatus;
-export const selectJsonImportStatus = (state: RootState) => state.recipes.jsonImportStatus;
-export const selectJsonImportError = (state: RootState) => state.recipes.jsonImportError;
 export const selectRecipeDraft = (state: RootState) => state.recipes.draft;
 export const selectReExtractStatus = (state: RootState) => state.recipes.reExtractStatus;
 export const selectSaveStatus = (state: RootState) => state.recipes.saveStatus;
+export const selectSaveError = (state: RootState) => state.recipes.saveError;
 export const selectUpdateStatus = (state: RootState) => state.recipes.updateStatus;
 export const selectDeleteStatus = (state: RootState) => state.recipes.deleteStatus;
 
-export const {clearDraft, clearJsonImport, clearUpdateStatus, clearDeleteStatus} = recipesSlice.actions;
+export const {startManualDraft, clearDraft, clearUpdateStatus, clearDeleteStatus} = recipesSlice.actions;
 
 export default recipesSlice.reducer;

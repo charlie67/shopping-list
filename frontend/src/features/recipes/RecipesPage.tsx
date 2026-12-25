@@ -1,9 +1,14 @@
-import {useCallback, useEffect, useState} from 'react';
-import {Braces} from 'lucide-react';
+import {useEffect} from 'react';
+import {Plus} from 'lucide-react';
 import {useAppDispatch, useAppSelector} from '@/common/hooks/redux';
-import {fetchRecipesPage, selectRecipeDraft, selectRecipesPage} from './recipesSlice';
+import {
+    fetchRecipesPage,
+    selectExtractionStatus,
+    selectRecipeDraft,
+    selectRecipesPage,
+    startManualDraft,
+} from './recipesSlice';
 import {RecipeUrlInput} from './components/RecipeUrlInput';
-import {RecipeJsonModal} from './components/RecipeJsonModal';
 import {RecipeGrid} from './components/RecipeGrid';
 import {RecipeEditorModal} from './components/RecipeEditorModal';
 
@@ -11,8 +16,8 @@ export function RecipesPage() {
     const dispatch = useAppDispatch();
     const currentPage = useAppSelector(selectRecipesPage);
     const draft = useAppSelector(selectRecipeDraft);
-    const [showJsonModal, setShowJsonModal] = useState(false);
-    const closeJsonModal = useCallback(() => setShowJsonModal(false), []);
+    // An extraction that finished while a recipe was being typed in would replace it.
+    const isExtracting = useAppSelector(selectExtractionStatus) === 'loading';
 
     useEffect(() => {
         if (currentPage === -1) {
@@ -27,20 +32,18 @@ export function RecipesPage() {
                     <RecipeUrlInput/>
                 </div>
                 <button
-                    onClick={() => setShowJsonModal(true)}
-                    aria-label="Add recipe from JSON"
-                    className="flex h-16 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-gray-900 px-5 text-sm font-medium text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:text-white"
+                    onClick={() => dispatch(startManualDraft())}
+                    disabled={isExtracting}
+                    aria-label="Add recipe manually"
+                    className="flex h-16 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-gray-900 px-5 text-sm font-medium text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    <Braces size={18}/>
-                    <span className="hidden sm:inline">Add from JSON</span>
+                    <Plus size={18}/>
+                    <span className="hidden sm:inline">Add manually</span>
                 </button>
             </div>
             <div className="mt-6">
                 <RecipeGrid/>
             </div>
-            {/* Never alongside the editor: each locks page scrolling and restores what it found, so an
-                overlap during the handover would leave the page locked once both had closed. */}
-            {showJsonModal && !draft && <RecipeJsonModal onClose={closeJsonModal}/>}
             {draft && <RecipeEditorModal recipe={draft}/>}
         </div>
     );

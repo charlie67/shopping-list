@@ -80,7 +80,11 @@ public class RecipeController {
 		if (extractedRecipe.getId() != null) {
 			return ResponseEntity.status(HttpStatus.I_AM_A_TEAPOT).build();
 		}
-		return ResponseEntity.status(CREATED).body(recipeService.saveRecipe(extractedRecipe));
+		try {
+			return ResponseEntity.status(CREATED).body(recipeService.saveRecipe(extractedRecipe));
+		} catch (final DuplicateRecipeException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
+		}
 	}
 
 	@PatchMapping("/{id}")

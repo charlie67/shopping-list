@@ -201,6 +201,19 @@ class RecipeControllerTest {
 	}
 
 	@Test
+	void save_whenAHandWrittenRecipesUrlIsAlreadySaved_thenReturnsConflict() throws Exception {
+		// given
+		when(recipeService.saveRecipe(any(ExtractedRecipeDto.class)))
+						.thenThrow(new DuplicateRecipeException("already saved"));
+
+		// when / then
+		mockMvc.perform(post("/recipe")
+										.contentType(MediaType.APPLICATION_JSON)
+										.content("{\"url\": \"https://example.com/recipe\", \"name\": \"Mine\"}"))
+						.andExpect(status().isConflict());
+	}
+
+	@Test
 	void getRecipePage_whenPageIsValid_thenReturnsOkWithPage() throws Exception {
 		// given
 		final ExtractedRecipeDto dto = ExtractedRecipeDto.builder()

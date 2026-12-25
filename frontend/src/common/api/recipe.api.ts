@@ -26,7 +26,8 @@ export function extractRecipe(
     );
 }
 
-// Like extractRecipe, this only produces a draft; nothing is stored until saveRecipe.
+// Reads a schema.org recipe. Like extractRecipe, this stores nothing; an id on the result means the
+// recipe's source was already saved and this is that copy.
 export function extractRecipeFromJson(json: string): Promise<ExtractedRecipeDto> {
     return apiPostRawJson<ExtractedRecipeDto>(RECIPE_EXTRACT_ENDPOINT, json);
 }
