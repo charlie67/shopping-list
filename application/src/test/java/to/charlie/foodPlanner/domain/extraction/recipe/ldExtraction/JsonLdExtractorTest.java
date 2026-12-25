@@ -1,11 +1,14 @@
 package to.charlie.foodPlanner.domain.extraction.recipe.ldExtraction;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -103,6 +106,75 @@ class JsonLdExtractorTest {
 		assertThat(recipe.getRecipeYield()).isEqualTo("4 servings");
 		assertThat(recipe.getExtractedRecipeIngredients()).hasSize(1);
 		assertThat(recipe.getImageUrl()).isNull();
+	}
+
+	@Test
+	void extractFromJson_whenTheRecipeIsTyped_thenItIsRead() throws RecipeExtractionFailed {
+		// when
+		final ExtractedRecipe recipe = extractor.extractFromJson("""
+						{"@context":"https://schema.org","@graph":[{"@type":"WebPage","name":"Page"},
+						 {"@type":"Recipe","name":"Pasted soup","url":"https://example.com/soup","cookTime":"20 mins",
+						  "recipeIngredient":["1 onion","1 carrot"],
+						  "recipeInstructions":[{"@type":"HowToStep","text":"Boil it"}]}]}""");
+
+		// then
+		assertThat(recipe.getName()).isEqualTo("Pasted soup");
+		assertThat(recipe.getUrl()).isEqualTo("https://example.com/soup");
+		assertThat(recipe.getCookTime()).isEqualTo("PT20M");
+		assertThat(recipe.getExtractedRecipeIngredients()).hasSize(2);
+		assertThat(recipe.getExtractedRecipeInstructions()).hasSize(1);
+	}
+
+	@Test
+	void extractFromJson_whenALoneObjectHasNoType_thenItIsTakenAsTheRecipe()
+					throws RecipeExtractionFailed {
+		// when
+		final ExtractedRecipe recipe = extractor.extractFromJson("""
+						{"name":"Plain soup","ingredients":["1 onion"],"instructions":["Chop","Boil"],}""");
+
+		// then
+		assertThat(recipe.getName()).isEqualTo("Plain soup");
+		assertThat(recipe.getUrl()).isNull();
+		assertThat(recipe.getExtractedRecipeIngredients()).hasSize(1);
+		assertThat(recipe.getExtractedRecipeInstructions())
+						.extracting(ExtractedRecipeInstruction::getText)
+						.containsExactly("Chop", "Boil");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+					"{}", "[]", "", "42",
+					"{\"name\":\"Nothing to cook\"}",
+					"{\"ingredients\":[\"1 onion\"]}",
+					"{\"@type\":\"Article\",\"name\":\"Not a recipe\",\"ingredients\":[\"1 onion\"]}"})
+	void extractFromJson_whenThereIsNoUsableRecipe_thenFails(final String json) {
+		assertThatThrownBy(() -> extractor.extractFromJson(json))
+						.isInstanceOf(RecipeExtractionFailed.class);
+	}
+
+	@Test
+	void extractFromJson_whenAttributesAreLeftBlank_thenTheyAreNotFilledIn() throws RecipeExtractionFailed {
+		// given what the UI's LLM instructions ask for when the recipe does not say
+		final ExtractedRecipe recipe = extractor.extractFromJson("""
+						{"name":"Sparse soup","description":"","url":"","image":"","prepTime":"","cookTime":"",
+						 "recipeYield":"","keywords":"","datePublished":"","recipeIngredient":["1 onion",""],
+						 "recipeInstructions":[""],"nutrition":{"calories":"","fatContent":""}}""");
+
+		// then
+		assertThat(recipe.getUrl()).isNull();
+		assertThat(recipe.getImageUrl()).isNull();
+		assertThat(recipe.getDescription()).isNull();
+		assertThat(recipe.getPrepTime()).isNull();
+		assertThat(recipe.getCalories()).isNull();
+		assertThat(recipe.getKeywords()).isEmpty();
+		assertThat(recipe.getExtractedRecipeIngredients()).hasSize(1);
+		assertThat(recipe.getExtractedRecipeInstructions()).isEmpty();
+	}
+
+	@Test
+	void extractFromJson_whenTheTextIsNotJson_thenThrowsJacksonException() {
+		assertThatThrownBy(() -> extractor.extractFromJson("{\"name\": \"Soup"))
+						.isInstanceOf(JacksonException.class);
 	}
 
 	@Test

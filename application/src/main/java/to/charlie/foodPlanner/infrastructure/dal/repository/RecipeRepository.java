@@ -12,5 +12,7 @@ public interface RecipeRepository extends CrudRepository<RecipeEntity, UUID> {
 
 	boolean existsByUrl(String url);
 
+	boolean existsByUrlAndIdNot(String url, UUID id);
+
 	Optional<RecipeEntity> findByUrl(String url);
 }

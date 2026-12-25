@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
 import to.charlie.foodPlanner.domain.model.exception.RecipeExtractionFailed;
@@ -59,17 +60,40 @@ public class RecipeController {
 		}
 	}
 
+	/**
+	 * The JSON counterpart of {@link #extract}: nothing is stored, the draft is posted back to be saved.
+	 * Taken as raw text so that it is read by the lenient JSON-LD mapper rather than the strict API one.
+	 */
+	@PostMapping("/extract")
+	public ResponseEntity<ExtractedRecipeDto> extractFromJson(@RequestBody final String json) {
+		try {
+			return ResponseEntity.ok(recipeService.extractRecipeFromJson(json));
+		} catch (final BadRequestException e) {
+			return ResponseEntity.badRequest().build();
+		} catch (final RecipeExtractionFailed e) {
+			return ResponseEntity.unprocessableEntity().build();
+		}
+	}
+
 	@PostMapping
 	public ResponseEntity<ExtractedRecipeDto> save(@RequestBody final ExtractedRecipeDto extractedRecipe) {
 		if (extractedRecipe.getId() != null) {
 			return ResponseEntity.status(HttpStatus.I_AM_A_TEAPOT).build();
 		}
-		return ResponseEntity.status(CREATED).body(recipeService.saveRecipe(extractedRecipe));
+		try {
+			return ResponseEntity.status(CREATED).body(recipeService.saveRecipe(extractedRecipe));
+		} catch (final DuplicateRecipeException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
+		}
 	}
 
 	@PatchMapping("/{id}")
 	public ResponseEntity<ExtractedRecipeDto> update(@PathVariable final UUID id, @RequestBody final ExtractedRecipeDto extractedRecipe) {
-		return ResponseEntity.ok(recipeService.updateRecipe(id, extractedRecipe));
+		try {
+			return ResponseEntity.ok(recipeService.updateRecipe(id, extractedRecipe));
+		} catch (final DuplicateRecipeException e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
+		}
 	}
 
 	@DeleteMapping("/{id}")

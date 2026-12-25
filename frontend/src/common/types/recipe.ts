@@ -36,7 +36,8 @@ export interface RecipeIngredient {
 
 export interface ExtractedRecipeDto {
     id: string;
-    url: string;
+    // Null for a recipe added by hand that did not say where it came from.
+    url: string | null;
     name: string;
     imageUrl: string;
     description: string;

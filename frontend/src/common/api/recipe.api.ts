@@ -1,7 +1,7 @@
 import type {Page} from '../types/api';
 import type {ExtractedRecipeDto, ExtractionMethod} from '../types/recipe';
 import {RECIPE_ENDPOINT, RECIPE_EXTRACT_ENDPOINT} from '../constants';
-import {apiDelete, apiGet, apiPatch, apiPost} from './client';
+import {apiDelete, apiGet, apiPatch, apiPost, apiPostRawJson} from './client';
 
 export function getRecipePage(page: number): Promise<Page<ExtractedRecipeDto>> {
     return apiGet<Page<ExtractedRecipeDto>>(`${RECIPE_ENDPOINT}?page=${page}`);
@@ -24,6 +24,11 @@ export function extractRecipe(
     return apiGet<ExtractedRecipeDto>(
         `${RECIPE_EXTRACT_ENDPOINT}?url=${encodeURIComponent(url)}${method}`,
     );
+}
+
+// Reads a schema.org recipe without storing it. Unlike extractRecipe it never answers with a saved copy.
+export function extractRecipeFromJson(json: string): Promise<ExtractedRecipeDto> {
+    return apiPostRawJson<ExtractedRecipeDto>(RECIPE_EXTRACT_ENDPOINT, json);
 }
 
 export function saveRecipe(recipe: ExtractedRecipeDto): Promise<ExtractedRecipeDto> {

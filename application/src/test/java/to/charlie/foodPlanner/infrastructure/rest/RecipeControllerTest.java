@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
 import to.charlie.foodPlanner.domain.model.exception.RecipeExtractionFailed;
@@ -24,11 +25,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -146,6 +149,39 @@ class RecipeControllerTest {
 	}
 
 	@Test
+	void extractFromJson_whenJsonHoldsARecipe_thenPassesTheRawTextAndReturnsTheDraft() throws Exception {
+		// given
+		final String json = "{\"name\": \"Soup\",}";
+		when(recipeService.extractRecipeFromJson(json))
+						.thenReturn(ExtractedRecipeDto.builder().name("Soup").build());
+
+		// when / then
+		mockMvc.perform(post("/recipe/extract").contentType(MediaType.APPLICATION_JSON).content(json))
+						.andExpect(status().isOk())
+						.andExpect(jsonPath("$.name").value("Soup"));
+	}
+
+	@Test
+	void extractFromJson_whenTextIsNotJson_thenReturnsBadRequest() throws Exception {
+		// given
+		when(recipeService.extractRecipeFromJson("nope")).thenThrow(new BadRequestException("Not valid JSON"));
+
+		// when / then
+		mockMvc.perform(post("/recipe/extract").contentType(MediaType.APPLICATION_JSON).content("nope"))
+						.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void extractFromJson_whenJsonHoldsNoRecipe_thenReturnsUnprocessableEntity() throws Exception {
+		// given
+		when(recipeService.extractRecipeFromJson("{}")).thenThrow(new RecipeExtractionFailed("no recipe"));
+
+		// when / then
+		mockMvc.perform(post("/recipe/extract").contentType(MediaType.APPLICATION_JSON).content("{}"))
+						.andExpect(status().isUnprocessableEntity());
+	}
+
+	@Test
 	void save_whenRecipePosted_thenReturnsCreatedWithSavedRecipe() throws Exception {
 		// given
 		final String url = "https://example.com/recipe";
@@ -164,6 +200,33 @@ class RecipeControllerTest {
 														""".formatted(url)))
 						.andExpect(status().isCreated())
 						.andExpect(jsonPath("$.name").value("Edited soup"));
+	}
+
+	@Test
+	void save_whenAHandWrittenRecipesUrlIsAlreadySaved_thenReturnsConflict() throws Exception {
+		// given
+		when(recipeService.saveRecipe(any(ExtractedRecipeDto.class)))
+						.thenThrow(new DuplicateRecipeException("already saved"));
+
+		// when / then
+		mockMvc.perform(post("/recipe")
+										.contentType(MediaType.APPLICATION_JSON)
+										.content("{\"url\": \"https://example.com/recipe\", \"name\": \"Mine\"}"))
+						.andExpect(status().isConflict());
+	}
+
+	@Test
+	void update_whenTheUrlBelongsToAnotherRecipe_thenReturnsConflict() throws Exception {
+		// given
+		final UUID id = UUID.randomUUID();
+		when(recipeService.updateRecipe(eq(id), any(ExtractedRecipeDto.class)))
+						.thenThrow(new DuplicateRecipeException("already saved"));
+
+		// when / then
+		mockMvc.perform(patch("/recipe/{id}", id)
+										.contentType(MediaType.APPLICATION_JSON)
+										.content("{\"url\": \"https://example.com/recipe\", \"name\": \"Mine\"}"))
+						.andExpect(status().isConflict());
 	}
 
 	@Test

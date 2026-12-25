@@ -8,7 +8,9 @@ import org.jsoup.nodes.Document;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.exception.ResourceNotFoundException;
+import to.charlie.foodPlanner.domain.extraction.recipe.ldExtraction.JsonLdExtractor;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.entity.recipe.RecipeEntity;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
@@ -17,6 +19,7 @@ import to.charlie.foodPlanner.domain.model.internal.recipeExtraction.ExtractedRe
 import to.charlie.foodPlanner.domain.model.internal.recipeExtraction.ExtractionMethod;
 import to.charlie.foodPlanner.domain.service.plan.RecipeYieldParser;
 import to.charlie.foodPlanner.infrastructure.dal.dao.RecipeDao;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.util.Optional;
@@ -32,6 +35,7 @@ public class RecipeService {
 
 	private final RecipeDao recipeDao;
 	private final RecipeExtractionService recipeExtractionService;
+	private final JsonLdExtractor jsonLdExtractor;
 	private final ModelMapper modelMapper;
 	private final RecipeYieldParser recipeYieldParser;
 
@@ -75,6 +79,27 @@ public class RecipeService {
 			recipe.setUrl(url);
 		}
 
+		return toDraft(recipe);
+	}
+
+	/**
+	 * Reads a schema.org recipe out of JSON the user supplied, for review before it is saved. Unlike a
+	 * URL, a source that is already stored makes no difference: the JSON may well be an edit of that
+	 * recipe, so what it says is what comes back. Saving is where a clash is caught.
+	 */
+	public ExtractedRecipeDto extractRecipeFromJson(final String json) throws RecipeExtractionFailed {
+		final ExtractedRecipe recipe;
+		try {
+			recipe = jsonLdExtractor.extractFromJson(json);
+		} catch (final JacksonException e) {
+			log.info("Pasted recipe could not be read as JSON: {}", e.getOriginalMessage());
+			throw new BadRequestException("Not valid JSON");
+		}
+
+		return toDraft(recipe);
+	}
+
+	private ExtractedRecipeDto toDraft(final ExtractedRecipe recipe) {
 		log.info("extracted recipe with {} ingredients and {} instructions",
 						recipe.getExtractedRecipeIngredients().size(),
 						recipe.getExtractedRecipeInstructions().size());
@@ -95,10 +120,16 @@ public class RecipeService {
 		return recipeDao.findById(id);
 	}
 
-	public ExtractedRecipeDto saveRecipe(final ExtractedRecipeDto extractedRecipe) {
+	public ExtractedRecipeDto saveRecipe(final ExtractedRecipeDto extractedRecipe) throws DuplicateRecipeException {
 		// The UI only offers to save a recipe it has just extracted, but nothing stops the same URL being
 		// submitted twice, so fall back to the stored copy rather than inserting a second row.
 		if (extractedRecipe.getUrl() != null && recipeDao.existsByUrl(extractedRecipe.getUrl())) {
+			// No extraction method means it was written by hand, so the stored copy is not the same recipe
+			// and answering with it would quietly throw the user's work away.
+			if (extractedRecipe.getExtractionMethod() == null) {
+				throw new DuplicateRecipeException("A recipe from " + extractedRecipe.getUrl() + " is already saved");
+			}
+
 			log.info("Recipe for url {} already exists in database, not saving again", extractedRecipe.getUrl());
 			return recipeDao.findDtoByUrl(extractedRecipe.getUrl())
 							.orElseThrow(() -> new ResourceNotFoundException("Recipe not found"));
@@ -116,7 +147,14 @@ public class RecipeService {
 		return modelMapper.map(savedRecipe, ExtractedRecipeDto.class);
 	}
 
-	public ExtractedRecipeDto updateRecipe(final UUID id, final ExtractedRecipeDto extractedRecipe) {
+	public ExtractedRecipeDto updateRecipe(final UUID id, final ExtractedRecipeDto extractedRecipe)
+					throws DuplicateRecipeException {
+		// Recipes are looked up by URL expecting one answer, so two must never share a source.
+		if (extractedRecipe.getUrl() != null
+						&& recipeDao.existsByUrlOnAnotherRecipe(extractedRecipe.getUrl(), id)) {
+			throw new DuplicateRecipeException("Another recipe from " + extractedRecipe.getUrl() + " is already saved");
+		}
+
 		final ExtractedRecipe recipe = modelMapper.map(extractedRecipe, ExtractedRecipe.class);
 		recipe.setId(id);
 		// Re-parsed rather than trusted: editing Serves in the recipe editor is how a bad parse is

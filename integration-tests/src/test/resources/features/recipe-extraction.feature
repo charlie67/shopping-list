@@ -118,6 +118,25 @@ Feature: Recipe parsing and retrieval
     When I send an HTTP GET request to "/recipe/extract?url={WIREMOCK_URL}/mock/recipes/my-best-chilli&extractionMethod=Telepathy"
     Then "RESPONSE_STATUS" should be "400"
 
+  Scenario: A recipe pasted as JSON is extracted and saved without a source URL
+    Given ingredient breakdown service is set to return the data from file "ingredient-breakdown/onion.json" for ingredient "1 large onion"
+    And ingredient breakdown service is set to return the data from file "ingredient-breakdown/garlic.json" for ingredient "2 garlic cloves"
+    When I send an HTTP POST request to "/recipe/extract" with the body from file: "recipes/pasted-recipe.json"
+    Then "RESPONSE_STATUS" should be "200"
+    And the response body should contain the following fields:
+      | name                    | Pasted onion soup |
+      | cookTime                | PT20M             |
+      | ingredients[0].fullText | 1 large onion     |
+      | instructions[1].text    | Boil everything.  |
+    When I send an HTTP POST request to "/recipe" with the previous response body
+    Then "RESPONSE_STATUS" should be "201"
+    And I store the value of "id" from the HTTP response as "RECIPE_ID"
+    When I send an HTTP GET request to "/recipe/{RECIPE_ID}"
+    Then "RESPONSE_STATUS" should be "200"
+    And the response body should contain the following fields:
+      | name                    | Pasted onion soup |
+      | ingredients[1].fullText | 2 garlic cloves   |
+
   Scenario: Deleting a recipe leaves ingredients shared with other recipes intact
     Given recipe URL "/mock/recipes/my-best-chilli" is set to return the data from file "recipes/my-best-chilli.html"
     And recipe URL "/mock/recipes/onion-soup" is set to return the data from file "recipes/onion-soup.html"
