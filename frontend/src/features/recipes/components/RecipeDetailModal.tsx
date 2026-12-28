@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {Code2, CookingPot, ExternalLink, Loader2, Pencil, Plus, Trash2, Users, X} from 'lucide-react';
-import {ExtractedRecipeDto} from '@/common/types/recipe';
+import {ExtractedRecipeDto, MANUAL_JSON} from '@/common/types/recipe';
 import {useAppDispatch, useAppSelector} from '@/common/hooks/redux';
 import {useEscapeKey} from '@/common/hooks/useEscapeKey';
 import {useWakeLock} from '@/common/hooks/useWakeLock';
@@ -140,25 +140,27 @@ export function RecipeDetailModal({recipe, onClose, plannedServings}: Props) {
                                 {recipe.extractionMethod && (
                                     <span
                                         className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-xs font-medium text-gray-400 ring-1 ring-white/5"
-                                        title="How this recipe was read from the source page"
+                                        title="How this recipe was read"
                                     >
                                         <Code2 size={12}/>
-                                        Extracted via {recipe.extractionMethod}
+                                        {recipe.extractionMethod === MANUAL_JSON ? 'Added as JSON' : `Extracted via ${recipe.extractionMethod}`}
                                     </span>
                                 )}
                             </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <a
-                                href={recipe.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
-                            >
-                                <ExternalLink size={14}/>
-                                View source
-                            </a>
+                            {recipe.url && (
+                                <a
+                                    href={recipe.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                                >
+                                    <ExternalLink size={14}/>
+                                    View source
+                                </a>
+                            )}
                             <button
                                 onClick={() => setShowPicker(true)}
                                 className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600/20 px-3 py-2 text-xs font-medium text-indigo-300 transition-colors hover:bg-indigo-600/30 hover:text-indigo-200"

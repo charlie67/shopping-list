@@ -46,6 +46,10 @@ public class RecipeDao {
 		return recipeRepository.existsByUrl(url);
 	}
 
+	public boolean existsByUrlOnAnotherRecipe(final String url, final UUID id) {
+		return recipeRepository.existsByUrlAndIdNot(url, id);
+	}
+
 	public Page<ExtractedRecipeDto> findPage(final int page) {
 		final Pageable pageable = PageRequest.of(page, 20);
 

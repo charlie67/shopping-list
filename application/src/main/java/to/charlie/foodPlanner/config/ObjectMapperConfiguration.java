@@ -41,4 +41,18 @@ public class ObjectMapperConfiguration {
 						.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 						.build();
 	}
+
+	/**
+	 * Reads recipes the user wrote as JSON. It forgives the slips people and LLMs make in otherwise good
+	 * JSON, and is separate from the JSON-LD mapper so that neither format's needs affect the other.
+	 */
+	@Bean("manualJsonObjectMapper")
+	public JsonMapper manualJsonObjectMapper() {
+		return JsonMapper.builder()
+						.enable(JsonReadFeature.ALLOW_TRAILING_COMMA)
+						.enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
+						.enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+						.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+						.build();
+	}
 }

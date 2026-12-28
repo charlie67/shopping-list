@@ -1,11 +1,13 @@
 import {createAsyncThunk, createSlice} from '@reduxjs/toolkit';
 import type {ExtractedRecipeDto, ExtractionMethod} from '@/common/types/recipe';
 import * as api from '@/common/api/recipe.api';
+import {ApiError} from '@/common/api/client';
+import {blankRecipe} from './recipeJson';
 import type {RootState} from '@/store/store';
 
 interface RecipesState {
     items: Record<string, ExtractedRecipeDto>;
-    // The recipe just extracted from a URL, held for review in the editor until it is saved or discarded.
+    // The recipe open in the editor but not stored yet: just extracted from a URL, or being added by hand.
     draft: ExtractedRecipeDto | null;
     hasMore: boolean;
     currentPage: number;
@@ -15,7 +17,9 @@ interface RecipesState {
     // into a loading or failed state.
     reExtractStatus: 'idle' | 'loading' | 'failed';
     saveStatus: 'idle' | 'loading' | 'failed';
+    saveError: string | null;
     updateStatus: 'idle' | 'loading' | 'failed';
+    updateError: string | null;
     deleteStatus: 'idle' | 'loading' | 'failed';
 }
 
@@ -28,7 +32,9 @@ const initialState: RecipesState = {
     extractionStatus: 'idle',
     reExtractStatus: 'idle',
     saveStatus: 'idle',
+    saveError: null,
     updateStatus: 'idle',
+    updateError: null,
     deleteStatus: 'idle',
 };
 
@@ -62,19 +68,37 @@ export const reExtractDraft = createAsyncThunk(
     },
 );
 
-export const saveRecipe = createAsyncThunk(
+export const saveRecipe = createAsyncThunk<ExtractedRecipeDto, ExtractedRecipeDto, { rejectValue: string }>(
     'recipes/save',
-    async (recipe: ExtractedRecipeDto) => {
-        return api.saveRecipe(recipe);
+    async (recipe, {rejectWithValue}) => {
+        try {
+            return await api.saveRecipe(recipe);
+        } catch (e) {
+            if (e instanceof ApiError && e.status === 409) {
+                return rejectWithValue('A recipe with that source is already saved.');
+            }
+            throw e;
+        }
     },
 );
 
 // The id travels in the path, so it is stripped out of the body the rest of the recipe is sent in.
-export const updateRecipe = createAsyncThunk(
+export const updateRecipe = createAsyncThunk<
+    ExtractedRecipeDto,
+    { id: string; recipe: ExtractedRecipeDto },
+    { rejectValue: string }
+>(
     'recipes/update',
-    async ({id, recipe}: { id: string; recipe: ExtractedRecipeDto }) => {
+    async ({id, recipe}, {rejectWithValue}) => {
         const {id: _ignored, ...body} = recipe;
-        return api.updateRecipe(id, body);
+        try {
+            return await api.updateRecipe(id, body);
+        } catch (e) {
+            if (e instanceof ApiError && e.status === 409) {
+                return rejectWithValue('Another recipe with that source is already saved.');
+            }
+            throw e;
+        }
     },
 );
 
@@ -90,6 +114,9 @@ const recipesSlice = createSlice({
     name: 'recipes',
     initialState,
     reducers: {
+        startManualDraft: (state) => {
+            state.draft = blankRecipe();
+        },
         clearDraft: (state) => {
             state.draft = null;
             state.saveStatus = 'idle';
@@ -167,8 +194,9 @@ const recipesSlice = createSlice({
                     state.items[action.payload.id] = action.payload;
                 }
             })
-            .addCase(saveRecipe.rejected, (state) => {
+            .addCase(saveRecipe.rejected, (state, action) => {
                 state.saveStatus = 'failed';
+                state.saveError = action.payload ?? 'Could not save the recipe.';
             })
             .addCase(updateRecipe.pending, (state) => {
                 state.updateStatus = 'loading';
@@ -179,8 +207,9 @@ const recipesSlice = createSlice({
                     state.items[action.payload.id] = action.payload;
                 }
             })
-            .addCase(updateRecipe.rejected, (state) => {
+            .addCase(updateRecipe.rejected, (state, action) => {
                 state.updateStatus = 'failed';
+                state.updateError = action.payload ?? 'Could not update the recipe.';
             })
             .addCase(deleteRecipe.pending, (state) => {
                 state.deleteStatus = 'loading';
@@ -205,9 +234,11 @@ export const selectExtractionStatus = (state: RootState) => state.recipes.extrac
 export const selectRecipeDraft = (state: RootState) => state.recipes.draft;
 export const selectReExtractStatus = (state: RootState) => state.recipes.reExtractStatus;
 export const selectSaveStatus = (state: RootState) => state.recipes.saveStatus;
+export const selectSaveError = (state: RootState) => state.recipes.saveError;
 export const selectUpdateStatus = (state: RootState) => state.recipes.updateStatus;
+export const selectUpdateError = (state: RootState) => state.recipes.updateError;
 export const selectDeleteStatus = (state: RootState) => state.recipes.deleteStatus;
 
-export const {clearDraft, clearUpdateStatus, clearDeleteStatus} = recipesSlice.actions;
+export const {startManualDraft, clearDraft, clearUpdateStatus, clearDeleteStatus} = recipesSlice.actions;
 
 export default recipesSlice.reducer;

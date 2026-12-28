@@ -47,16 +47,18 @@ export function RecipeCard({recipe, onOpen}: Props) {
                     fit on one line; the card clips its overflow, so without this the last button
                     disappears rather than moving down. */}
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                    <a
-                        href={recipe.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
-                    >
-                        <ExternalLink size={14}/>
-                        View
-                    </a>
+                    {recipe.url && (
+                        <a
+                            href={recipe.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+                        >
+                            <ExternalLink size={14}/>
+                            View
+                        </a>
+                    )}
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
