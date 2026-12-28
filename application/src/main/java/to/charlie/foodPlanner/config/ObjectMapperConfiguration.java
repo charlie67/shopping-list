@@ -1,13 +1,13 @@
 package to.charlie.foodPlanner.config;
 
 
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Component;
 import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.json.JsonMapper;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
-import org.springframework.stereotype.Component;
 
 @Component
 public class ObjectMapperConfiguration {
@@ -42,10 +42,6 @@ public class ObjectMapperConfiguration {
 						.build();
 	}
 
-	/**
-	 * Reads recipes the user wrote as JSON. It forgives the slips people and LLMs make in otherwise good
-	 * JSON, and is separate from the JSON-LD mapper so that neither format's needs affect the other.
-	 */
 	@Bean("manualJsonObjectMapper")
 	public JsonMapper manualJsonObjectMapper() {
 		return JsonMapper.builder()

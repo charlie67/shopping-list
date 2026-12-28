@@ -81,12 +81,7 @@ public class RecipeService {
 
 		return toDraft(recipe);
 	}
-
-	/**
-	 * Reads a recipe the user wrote as JSON, for review before it is saved. Unlike a
-	 * URL, a source that is already stored makes no difference: the JSON may well be an edit of that
-	 * recipe, so what it says is what comes back. Saving is where a clash is caught.
-	 */
+	
 	public ExtractedRecipeDto extractRecipeFromJson(final String json) throws RecipeExtractionFailed {
 		final ExtractedRecipe recipe;
 		try {

@@ -4,13 +4,6 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/**
- * The JSON format a user writes a recipe in. It is our own, and the frontend's {@code recipeJson.ts}
- * writes the same one, so it changes only when we want it to.
- *
- * @param instructions each one is either the text of a step, or a {@code {"section": "...", "steps":
- *                     ["..."]}} object grouping steps under a heading
- */
 record ManualJsonRecipe(
 				String name,
 				String description,
