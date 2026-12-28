@@ -8,9 +8,10 @@ export enum IngredientUnit {
 }
 
 // The wire values the backend's ExtractionMethod enum serialises to, not its constant names.
-export type ExtractionMethod = 'microdata' | 'JSON-LD' | 'JustTheRecipe';
+export type ExtractionMethod = 'microdata' | 'JSON-LD' | 'JustTheRecipe' | 'manual_json';
 
 export const JUST_THE_RECIPE: ExtractionMethod = 'JustTheRecipe';
+export const MANUAL_JSON: ExtractionMethod = 'manual_json';
 
 export interface RecipeInstruction {
     text: string;

@@ -36,11 +36,8 @@ public class JsonLdRecipe {
 	@JsonProperty("recipeIngredient")
 	@JsonAlias({"ingredients", "supply"})
 	private JsonNode recipeIngredients;
-	/**
-	 * Recipe is a subtype of HowTo, so some emitters use the base {@code step} property, while
-	 * hand-written JSON tends to pair {@code instructions} with {@code ingredients}.
-	 */
-	@JsonAlias({"step", "RecipeInstructions", "instructions"})
+	/** Recipe is a subtype of HowTo, so some emitters use the base {@code step} property. */
+	@JsonAlias({"step", "RecipeInstructions"})
 	private JsonNode recipeInstructions;
 	/** Likewise {@code yield} is the HowTo property {@code recipeYield} refines. */
 	@JsonAlias("yield")

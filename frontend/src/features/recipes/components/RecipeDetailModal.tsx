@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {Code2, CookingPot, ExternalLink, Loader2, Pencil, Plus, Trash2, Users, X} from 'lucide-react';
-import {ExtractedRecipeDto} from '@/common/types/recipe';
+import {ExtractedRecipeDto, MANUAL_JSON} from '@/common/types/recipe';
 import {useAppDispatch, useAppSelector} from '@/common/hooks/redux';
 import {useEscapeKey} from '@/common/hooks/useEscapeKey';
 import {useWakeLock} from '@/common/hooks/useWakeLock';
@@ -143,7 +143,7 @@ export function RecipeDetailModal({recipe, onClose, plannedServings}: Props) {
                                         title="How this recipe was read"
                                     >
                                         <Code2 size={12}/>
-                                        Extracted via {recipe.extractionMethod}
+                                        {recipe.extractionMethod === MANUAL_JSON ? 'Added as JSON' : `Extracted via ${recipe.extractionMethod}`}
                                     </span>
                                 )}
                             </div>

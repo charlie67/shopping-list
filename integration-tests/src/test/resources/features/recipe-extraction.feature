@@ -125,7 +125,8 @@ Feature: Recipe parsing and retrieval
     Then "RESPONSE_STATUS" should be "200"
     And the response body should contain the following fields:
       | name                    | Pasted onion soup |
-      | cookTime                | PT20M             |
+      | cookTime                | 20 mins           |
+      | extractionMethod        | manual_json       |
       | ingredients[0].fullText | 1 large onion     |
       | instructions[1].text    | Boil everything.  |
     When I send an HTTP POST request to "/recipe" with the previous response body
@@ -136,6 +137,7 @@ Feature: Recipe parsing and retrieval
     And the response body should contain the following fields:
       | name                    | Pasted onion soup |
       | ingredients[1].fullText | 2 garlic cloves   |
+      | extractionMethod        | manual_json       |
 
   Scenario: Deleting a recipe leaves ingredients shared with other recipes intact
     Given recipe URL "/mock/recipes/my-best-chilli" is set to return the data from file "recipes/my-best-chilli.html"

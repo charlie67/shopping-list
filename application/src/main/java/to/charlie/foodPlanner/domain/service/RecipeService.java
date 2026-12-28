@@ -10,7 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import to.charlie.foodPlanner.domain.exception.BadRequestException;
 import to.charlie.foodPlanner.domain.exception.ResourceNotFoundException;
-import to.charlie.foodPlanner.domain.extraction.recipe.ldExtraction.JsonLdExtractor;
+import to.charlie.foodPlanner.domain.extraction.recipe.manualjson.ManualJsonExtractor;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.entity.recipe.RecipeEntity;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
@@ -35,7 +35,7 @@ public class RecipeService {
 
 	private final RecipeDao recipeDao;
 	private final RecipeExtractionService recipeExtractionService;
-	private final JsonLdExtractor jsonLdExtractor;
+	private final ManualJsonExtractor manualJsonExtractor;
 	private final ModelMapper modelMapper;
 	private final RecipeYieldParser recipeYieldParser;
 
@@ -83,14 +83,14 @@ public class RecipeService {
 	}
 
 	/**
-	 * Reads a schema.org recipe out of JSON the user supplied, for review before it is saved. Unlike a
+	 * Reads a recipe the user wrote as JSON, for review before it is saved. Unlike a
 	 * URL, a source that is already stored makes no difference: the JSON may well be an edit of that
 	 * recipe, so what it says is what comes back. Saving is where a clash is caught.
 	 */
 	public ExtractedRecipeDto extractRecipeFromJson(final String json) throws RecipeExtractionFailed {
 		final ExtractedRecipe recipe;
 		try {
-			recipe = jsonLdExtractor.extractFromJson(json);
+			recipe = manualJsonExtractor.extract(json);
 		} catch (final JacksonException e) {
 			log.info("Pasted recipe could not be read as JSON: {}", e.getOriginalMessage());
 			throw new BadRequestException("Not valid JSON");
@@ -124,9 +124,10 @@ public class RecipeService {
 		// The UI only offers to save a recipe it has just extracted, but nothing stops the same URL being
 		// submitted twice, so fall back to the stored copy rather than inserting a second row.
 		if (extractedRecipe.getUrl() != null && recipeDao.existsByUrl(extractedRecipe.getUrl())) {
-			// No extraction method means it was written by hand, so the stored copy is not the same recipe
-			// and answering with it would quietly throw the user's work away.
-			if (extractedRecipe.getExtractionMethod() == null) {
+			// Written by hand, in the form or as JSON, the stored copy is not the same recipe and answering
+			// with it would quietly throw the user's work away.
+			if (extractedRecipe.getExtractionMethod() == null
+							|| ExtractionMethod.MANUAL_JSON.getName().equals(extractedRecipe.getExtractionMethod())) {
 				throw new DuplicateRecipeException("A recipe from " + extractedRecipe.getUrl() + " is already saved");
 			}
 

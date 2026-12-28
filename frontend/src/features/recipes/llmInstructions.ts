@@ -3,7 +3,7 @@ const JSON_FORMAT = {
     name: '<recipe name>',
     description: '<short description>',
     url: '<link to the original recipe>',
-    image: '<link to a photo>',
+    imageUrl: '<link to a photo>',
     prepTime: '<e.g. 10 mins>',
     cookTime: '<e.g. 1 hr 30 mins>',
     totalTime: '<e.g. 1 hr 40 mins>',
@@ -12,11 +12,11 @@ const JSON_FORMAT = {
     keywords: '<comma separated keywords>',
     datePublished: '<YYYY-MM-DD>',
     dateModified: '<YYYY-MM-DD>',
-    recipeIngredient: [
+    ingredients: [
         '<one ingredient with its quantity, e.g. 4 large onions, sliced>',
         '<next ingredient>',
     ],
-    recipeInstructions: ['<first step>', '<next step>'],
+    instructions: ['<first step>', '<next step>'],
     nutrition: {
         calories: '<e.g. 250 kcal>',
         fatContent: '<e.g. 10 g>',

@@ -26,7 +26,7 @@ export function extractRecipe(
     );
 }
 
-// Reads a schema.org recipe without storing it. Unlike extractRecipe it never answers with a saved copy.
+// Reads a recipe written as JSON (the format recipeJson.ts writes) without storing it. Unlike extractRecipe it never answers with a saved copy.
 export function extractRecipeFromJson(json: string): Promise<ExtractedRecipeDto> {
     return apiPostRawJson<ExtractedRecipeDto>(RECIPE_EXTRACT_ENDPOINT, json);
 }

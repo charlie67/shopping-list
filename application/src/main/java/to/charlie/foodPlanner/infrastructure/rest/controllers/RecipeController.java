@@ -46,6 +46,11 @@ public class RecipeController {
 			return ResponseEntity.badRequest().build();
 		}
 
+		// A known method, but not one that reads pages.
+		if (method == ExtractionMethod.MANUAL_JSON) {
+			return ResponseEntity.badRequest().build();
+		}
+
 		try {
 			return ResponseEntity.ok(recipeService.extractRecipeFromUrl(url, method));
 		} catch (final IOException e) {
@@ -62,7 +67,7 @@ public class RecipeController {
 
 	/**
 	 * The JSON counterpart of {@link #extract}: nothing is stored, the draft is posted back to be saved.
-	 * Taken as raw text so that it is read by the lenient JSON-LD mapper rather than the strict API one.
+	 * Taken as raw text so that it is read by the manual JSON mapper rather than the strict API one.
 	 */
 	@PostMapping("/extract")
 	public ResponseEntity<ExtractedRecipeDto> extractFromJson(@RequestBody final String json) {

@@ -3,6 +3,8 @@ package to.charlie.foodPlanner.infrastructure.rest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -120,15 +122,17 @@ class RecipeControllerTest {
 		verify(recipeService).extractRecipeFromUrl(url, ExtractionMethod.JUST_THE_RECIPE);
 	}
 
-	@Test
-	void extract_whenExtractionMethodIsUnknown_thenReturnsBadRequest() throws Exception {
+	@ParameterizedTest
+	@ValueSource(strings = {"Telepathy", "manual_json"})
+	void extract_whenExtractionMethodCannotReadAPage_thenReturnsBadRequest(final String extractionMethod)
+					throws Exception {
 		// given
 		final String url = "https://example.com/recipe";
 
 		// when / then
 		mockMvc.perform(get("/recipe/extract")
 										.param("url", url)
-										.param("extractionMethod", "Telepathy"))
+										.param("extractionMethod", extractionMethod))
 						.andExpect(status().isBadRequest());
 
 		verify(recipeService, never()).extractRecipeFromUrl(any(), any());

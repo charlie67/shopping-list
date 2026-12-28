@@ -1,8 +1,9 @@
 import type {ExtractedRecipeDto, RecipeIngredient, RecipeInstruction} from '@/common/types/recipe';
 
+// The type a heading among the steps is stored with.
 const SECTION_TYPE = 'HowToSection';
 
-// Our flat field names against the ones schema.org keeps inside its nutrition block.
+// The fields the JSON groups into its nutrition block.
 const NUTRIENTS = [
     'calories',
     'fatContent',
@@ -97,7 +98,7 @@ function instructionsJson(instructions: RecipeInstruction[]): unknown[] {
 
         if (step.type === SECTION_TYPE) {
             sectionSteps = [];
-            result.push({'@type': SECTION_TYPE, name: text, itemListElement: sectionSteps});
+            result.push({section: text, steps: sectionSteps});
         } else {
             (sectionSteps ?? result).push(text);
         }
@@ -106,8 +107,9 @@ function instructionsJson(instructions: RecipeInstruction[]): unknown[] {
 }
 
 /**
- * A recipe as schema.org JSON, leaving out whatever is not filled in. An untouched recipe gives an
- * empty string rather than an empty object, so there is nothing to clear before pasting.
+ * A recipe in our own JSON format, which the backend's ManualJsonRecipe reads, leaving out whatever is
+ * not filled in. An untouched recipe gives an empty string rather than an empty object, so there is
+ * nothing to clear before pasting.
  */
 export function toRecipeJson(recipe: ExtractedRecipeDto): string {
     const nutrition = Object.fromEntries(
@@ -118,7 +120,7 @@ export function toRecipeJson(recipe: ExtractedRecipeDto): string {
         name: recipe.name,
         description: recipe.description,
         url: recipe.url,
-        image: recipe.imageUrl,
+        imageUrl: recipe.imageUrl,
         prepTime: recipe.prepTime,
         cookTime: recipe.cookTime,
         totalTime: recipe.totalTime,
@@ -127,8 +129,8 @@ export function toRecipeJson(recipe: ExtractedRecipeDto): string {
         keywords: recipe.keywords,
         datePublished: recipe.datePublished,
         dateModified: recipe.dateModified,
-        recipeIngredient: groupByLine(recipe.ingredients).map((group) => group.line),
-        recipeInstructions: instructionsJson(recipe.instructions),
+        ingredients: groupByLine(recipe.ingredients).map((group) => group.line),
+        instructions: instructionsJson(recipe.instructions),
         nutrition,
     };
 
@@ -142,7 +144,7 @@ export function toRecipeJson(recipe: ExtractedRecipeDto): string {
  * Takes what the backend read out of edited JSON back into the form. JSON carries less than the form
  * holds, so whatever was not touched keeps what it had. For an ingredient line that is the rows it broke
  * down into, along with any corrections made to them; rows never given a name have not been broken down
- * yet, so those take the backend's reading. For text it is the line breaks, which reading collapses.
+ * yet, so those take the backend's reading. For a step it is the line breaks, which writing it collapses.
  */
 export function mergeReadRecipe(previous: ExtractedRecipeDto, read: ExtractedRecipeDto): ExtractedRecipeDto {
     const reusable = groupByLine(previous.ingredients)
@@ -160,11 +162,9 @@ export function mergeReadRecipe(previous: ExtractedRecipeDto, read: ExtractedRec
 
     return {
         ...read,
-        // Neither is in the JSON: it is the same recipe, and came from wherever it first came from.
         id: previous.id,
-        extractionMethod: previous.extractionMethod,
-        name: tidy(read.name) === tidy(previous.name) ? previous.name : read.name,
-        description: tidy(read.description) === tidy(previous.description) ? previous.description : read.description,
+        // A saved recipe came from wherever it first came from, however it is edited.
+        extractionMethod: previous.id ? previous.extractionMethod : read.extractionMethod,
         ingredients,
         instructions,
     };

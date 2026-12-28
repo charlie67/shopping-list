@@ -238,7 +238,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
             const status = e instanceof ApiError ? e.status : null;
             setJsonError(
                 status === 400 ? 'That is not valid JSON. Check for a missing quote, comma or bracket.'
-                    : status === 422 ? 'No recipe found in that JSON. It needs a name, and ingredients or instructions.'
+                    : status === 422 ? 'That JSON is not in the recipe format. It needs a name, and ingredients or instructions.'
                         : 'Could not read that recipe. Please try again.',
             );
         } finally {

@@ -17,11 +17,11 @@ const EXAMPLE = `{
   "recipeYield": "4 servings",
   "prepTime": "10 mins",
   "cookTime": "40 mins",
-  "recipeIngredient": [
+  "ingredients": [
     "4 large onions, sliced",
     "1 tbsp olive oil"
   ],
-  "recipeInstructions": [
+  "instructions": [
     "Fry the onions gently until golden.",
     "Add a litre of stock and simmer."
   ]
@@ -30,7 +30,7 @@ const EXAMPLE = `{
 const linkClass =
     'cursor-pointer text-xs font-medium text-indigo-300 transition-colors hover:text-indigo-200 disabled:cursor-default disabled:text-gray-600';
 
-/** The recipe editor's fields as one block of schema.org JSON. */
+/** The recipe editor's fields as one block of JSON. */
 export function RecipeJsonPane({value, error, disabled, onChange, onDiscard}: Props) {
     const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
 

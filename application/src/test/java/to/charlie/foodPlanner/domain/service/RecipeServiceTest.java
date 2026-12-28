@@ -3,10 +3,13 @@ package to.charlie.foodPlanner.domain.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
-import to.charlie.foodPlanner.domain.extraction.recipe.ldExtraction.JsonLdExtractor;
+import to.charlie.foodPlanner.domain.extraction.recipe.manualjson.ManualJsonExtractor;
 import to.charlie.foodPlanner.domain.model.dto.extraction.ExtractedRecipeDto;
 import to.charlie.foodPlanner.domain.model.exception.DuplicateRecipeException;
 import to.charlie.foodPlanner.domain.model.exception.RecipeExtractionFailed;
@@ -37,13 +40,13 @@ class RecipeServiceTest {
 	private RecipeExtractionService recipeExtractionService;
 
 	@Mock
-	private JsonLdExtractor jsonLdExtractor;
+	private ManualJsonExtractor manualJsonExtractor;
 
 	private RecipeService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new RecipeService(recipeDao, recipeExtractionService, jsonLdExtractor, new ModelMapper(),
+		service = new RecipeService(recipeDao, recipeExtractionService, manualJsonExtractor, new ModelMapper(),
 						new RecipeYieldParser());
 	}
 
@@ -64,13 +67,17 @@ class RecipeServiceTest {
 		verify(recipeDao, never()).save(any(ExtractedRecipe.class));
 	}
 
-	@Test
-	void saveRecipe_whenAHandWrittenRecipesUrlIsAlreadySaved_thenItIsRejectedRatherThanDropped() {
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "manual_json")
+	void saveRecipe_whenAHandWrittenRecipesUrlIsAlreadySaved_thenItIsRejectedRatherThanDropped(
+					final String extractionMethod) {
 		// given
 		when(recipeDao.existsByUrl(URL)).thenReturn(true);
 
 		// when / then
-		assertThatThrownBy(() -> service.saveRecipe(ExtractedRecipeDto.builder().name("Mine").url(URL).build()))
+		assertThatThrownBy(() -> service.saveRecipe(
+						ExtractedRecipeDto.builder().name("Mine").url(URL).extractionMethod(extractionMethod).build()))
 						.isInstanceOf(DuplicateRecipeException.class);
 		verify(recipeDao, never()).save(any(ExtractedRecipe.class));
 	}
@@ -91,7 +98,7 @@ class RecipeServiceTest {
 	void extractRecipeFromJson_whenTheUrlIsAlreadySaved_thenStillReturnsWhatTheJsonSays()
 					throws RecipeExtractionFailed {
 		// given
-		when(jsonLdExtractor.extractFromJson("json")).thenReturn(ExtractedRecipe.builder()
+		when(manualJsonExtractor.extract("json")).thenReturn(ExtractedRecipe.builder()
 						.name("Edited").url(URL)
 						.extractedRecipeIngredients(List.of()).extractedRecipeInstructions(List.of())
 						.build());

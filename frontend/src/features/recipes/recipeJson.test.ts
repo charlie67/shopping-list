@@ -24,9 +24,9 @@ describe('toRecipeJson', () => {
         });
         expect(JSON.parse(json)).toEqual({
             name: 'Soup',
-            image: 'https://example.com/soup.jpg',
-            recipeIngredient: ['1 onion'],
-            recipeInstructions: ['Boil it'],
+            imageUrl: 'https://example.com/soup.jpg',
+            ingredients: ['1 onion'],
+            instructions: ['Boil it'],
             nutrition: {calories: '200 kcal'},
         });
     });
@@ -41,7 +41,7 @@ describe('toRecipeJson', () => {
                 ingredient('1 egg', 'egg'),
             ],
         });
-        expect(JSON.parse(json).recipeIngredient).toEqual(['salt and pepper', '1 egg', '1 egg']);
+        expect(JSON.parse(json).ingredients).toEqual(['salt and pepper', '1 egg', '1 egg']);
     });
 
     it('builds a line for a row filled in without any text', () => {
@@ -49,7 +49,7 @@ describe('toRecipeJson', () => {
             ...blankRecipe(),
             ingredients: [ingredient('', 'flour', {quantity: 200, unit: IngredientUnit.GRAMS})],
         });
-        expect(JSON.parse(json).recipeIngredient).toEqual(['200 grams flour']);
+        expect(JSON.parse(json).ingredients).toEqual(['200 grams flour']);
     });
 
     it('puts steps back under their headings', () => {
@@ -57,9 +57,9 @@ describe('toRecipeJson', () => {
             ...blankRecipe(),
             instructions: [step('Heat the oven'), step('Bake', 'HowToSection'), step('Put it in'), step('Wait')],
         });
-        expect(JSON.parse(json).recipeInstructions).toEqual([
+        expect(JSON.parse(json).instructions).toEqual([
             'Heat the oven',
-            {'@type': 'HowToSection', name: 'Bake', itemListElement: ['Put it in', 'Wait']},
+            {section: 'Bake', steps: ['Put it in', 'Wait']},
         ]);
     });
 });
@@ -77,7 +77,7 @@ describe('mergeReadRecipe', () => {
         const merged = mergeReadRecipe(previous, {
             ...blankRecipe(),
             name: 'Soup',
-            extractionMethod: 'JSON-LD',
+            extractionMethod: 'manual_json',
             ingredients: [
                 ingredient('1 carrot', 'carrot', {quantity: 1}),
                 ingredient('2 onions', 'onion', {quantity: 9}),
@@ -85,8 +85,7 @@ describe('mergeReadRecipe', () => {
             ],
         });
         expect(merged.name).toBe('Soup');
-        // Added by hand, however it was typed in.
-        expect(merged.extractionMethod).toBeNull();
+        expect(merged.extractionMethod).toBe('manual_json');
         expect(merged.ingredients.map((i) => [i.ingredientName, i.quantity])).toEqual([
             ['carrot', 1],
             ['red onion', 2],
@@ -104,8 +103,8 @@ describe('mergeReadRecipe', () => {
         };
         const merged = mergeReadRecipe(saved, {
             ...blankRecipe(),
-            extractionMethod: 'JSON-LD',
-            description: 'First line second line',
+            extractionMethod: 'manual_json',
+            description: 'First line\nnew second line',
             instructions: [
                 step('Bake', 'HowToSection'),
                 {...step('Heat it well'), type: null as unknown as string},
@@ -114,7 +113,7 @@ describe('mergeReadRecipe', () => {
         });
         expect(merged.id).toBe('abc');
         expect(merged.extractionMethod).toBe('microdata');
-        expect(merged.description).toBe('First line\nsecond line');
+        expect(merged.description).toBe('First line\nnew second line');
         expect(merged.instructions.map((s) => [s.text, s.type])).toEqual([
             ['Bake', 'HowToSection'],
             ['Heat it\nwell', 'CustomStep'],
