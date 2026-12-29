@@ -24,6 +24,7 @@ import {
     updateRecipe,
 } from '../recipesSlice';
 import {mergeReadRecipe, toRecipeJson} from '../recipeJson';
+import {RecipeImageUpload} from './RecipeImageUpload';
 import {RecipeJsonPane} from './RecipeJsonPane';
 
 interface Props {
@@ -87,6 +88,8 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
     const [jsonText, setJsonText] = useState<string | null>(null);
     const [jsonError, setJsonError] = useState<string | null>(null);
     const [isReadingJson, setIsReadingJson] = useState(false);
+    // Kept out of isBusy so that a slow upload can still be cancelled along with the editor.
+    const [isUploadingImage, setIsUploadingImage] = useState(false);
 
     const isEditMode = mode === 'edit';
     // Every extractor stamps its name on what it reads, so a draft without one was started by hand.
@@ -312,7 +315,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                                             onClick={() => {
                                                 if (!isActive) onSelect();
                                             }}
-                                            disabled={isBusy}
+                                            disabled={isBusy || isUploadingImage}
                                             aria-pressed={isActive}
                                             className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                                                 isActive ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'
@@ -335,7 +338,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                             {canReExtract && (
                                 <button
                                     onClick={handleReExtract}
-                                    disabled={isBusy}
+                                    disabled={isBusy || isUploadingImage}
                                     className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {isReExtracting
@@ -357,6 +360,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                                 <div className="mt-2 flex gap-2">
                                     <button
                                         onClick={runReExtract}
+                                        disabled={isUploadingImage}
                                         className="cursor-pointer rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
                                     >
                                         Re-read anyway
@@ -422,6 +426,11 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                                         onChange={(e) => setField('imageUrl', e.target.value)}
                                     />
                                 </label>
+                                <RecipeImageUpload
+                                    disabled={isBusy}
+                                    onUploadingChange={setIsUploadingImage}
+                                    onUploaded={(imageUrl) => setField('imageUrl', imageUrl)}
+                                />
                                 <label className="flex flex-col gap-1.5">
                                     <span className={labelClass}>Source</span>
                                     <input
@@ -587,7 +596,7 @@ export function RecipeEditorModal({recipe, mode = 'create', onClose}: Props) {
                     ) : (
                         <button
                             onClick={handleSave}
-                            disabled={isBusy || isIncomplete}
+                            disabled={isBusy || isUploadingImage || isIncomplete}
                             title={isIncomplete ? 'Needs a name, and an ingredient or a step' : undefined}
                             className={primaryClass}
                         >
