@@ -25,6 +25,11 @@ services:
       - "82:80"
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://pg-food-planner:5432/food-planner
+      # Recipe image uploads, taken from the shell or a .env file next to this one. See the README.
+      - RECIPE_IMAGE_BUCKET
+      - RECIPE_IMAGE_REGION
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
     restart: always
 
 networks:

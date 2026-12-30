@@ -18,5 +18,6 @@ public class CucumberSpringConfiguration {
 	public static void beforeAll() {
 		PostgresContainer.getInstance();
 		WireMockContainer.getInstance();
+		S3Container.getInstance();
 	}
 }
